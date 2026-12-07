@@ -15,3 +15,7 @@
 # Local environment & secrets
 .env
 .env.*
+
+# Postman local workspace state
+.postman/
+postman/

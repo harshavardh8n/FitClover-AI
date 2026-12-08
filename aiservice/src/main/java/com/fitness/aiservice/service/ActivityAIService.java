@@ -25,9 +25,14 @@ public class ActivityAIService {
 
     public Recommendation generateActivityRecommendation(Activity activity){
         String prompt = createPromptForActivity(activity);
-        String aiResponse = geminiService.getAnswer(prompt);
-        log.info("Response from ai: "+aiResponse);
-        return processAiResponse(aiResponse,activity);
+        try {
+            String aiResponse = geminiService.getAnswer(prompt);
+            log.info("Response from ai: {}", aiResponse);
+            return processAiResponse(aiResponse, activity);
+        } catch (Exception e) {
+            log.error("Gemini API call failed for activity {}, returning default recommendation", activity.getId(), e);
+            return createDefaultRecommendation(activity);
+        }
     }
 
     private Recommendation processAiResponse(String aiResponse,Activity activity){

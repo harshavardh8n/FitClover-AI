@@ -4,10 +4,12 @@ import com.fitness.userService.dto.RegisterRequest;
 import com.fitness.userService.dto.UserResponse;
 import com.fitness.userService.model.User;
 import com.fitness.userService.repository.UserRepository;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 
 @Service
+@Slf4j
 public class UserService {
     private final UserRepository userRepository;
 
@@ -16,8 +18,9 @@ public class UserService {
     }
 
     public UserResponse register(RegisterRequest request) {
-
+    log.info("Register api getting called");
         if(userRepository.existsByEmail(request.getEmail())){
+            log.info("Already Existing User");
 //          throw new RuntimeException("Email already registered");
             User savedUser = userRepository.findByEmail(request.getEmail());
             UserResponse userResponse = new UserResponse();
@@ -30,10 +33,15 @@ public class UserService {
             userResponse.setCreatedAt(savedUser.getCreatedAt());
             userResponse.setUpdatedAt(savedUser.getUpdatedAt());
 
+            log.info("returning response User");
+
             return userResponse;
+
+
 
         }
 
+        log.info("Creating New User Existing User");
         User user = new User();
         user.setEmail(request.getEmail());
         user.setPassword(request.getPassword());
@@ -42,6 +50,9 @@ public class UserService {
         user.setLastName(request.getLastName());
 
         User savedUser = userRepository.save(user);
+
+        log.info("Returning created User");
+
         UserResponse userResponse = new UserResponse();
         userResponse.setId(savedUser.getId());
         userResponse.setEmail(savedUser.getEmail());

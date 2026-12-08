@@ -1,0 +1,21 @@
+{$SITE_ADDRESS:http://localhost} {
+	handle /realms/* {
+		reverse_proxy keycloak:8080
+	}
+
+	handle /resources/* {
+		reverse_proxy keycloak:8080
+	}
+
+	handle /js/* {
+		reverse_proxy keycloak:8080
+	}
+
+	handle /admin/* {
+		reverse_proxy keycloak:8080
+	}
+
+	handle {
+		reverse_proxy frontend:80
+	}
+}

@@ -5,7 +5,9 @@ import com.fitness.userService.dto.UserResponse;
 import com.fitness.userService.model.User;
 import com.fitness.userService.repository.UserRepository;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 
 @Service
@@ -44,7 +46,9 @@ public class UserService {
     }
 
     public UserResponse getUserProfile(String userId) {
-        User user = userRepository.findById(userId).orElseThrow(() -> new RuntimeException("User does not exists"));
+        User user = userRepository.findByKeycloakId(userId)
+                .or(() -> userRepository.findById(userId))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User does not exist"));
         return mapToResponse(user);
     }
 

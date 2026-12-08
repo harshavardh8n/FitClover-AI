@@ -5,6 +5,7 @@ import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router';
 import { logout as logoutAction, setCredentials } from './store/authSlice';
 import { ActivityPage } from './components/AcitivityPage';
 import { ActivityDetail } from './components/ActivityDetail';
+import { LoginPage } from './components/LoginPage';
 
 function App() {
   const { token, tokenData, logIn, logOut } = useContext(AuthContext);
@@ -27,15 +28,7 @@ function App() {
   return (
     <BrowserRouter>
       {!token ? (
-        <div className="login-screen">
-          <div className="card login-card">
-            <h1>FitClover</h1>
-            <p className="muted">Track your workouts and get AI-powered fitness recommendations.</p>
-            <button className="btn btn-primary" onClick={() => logIn()}>
-              LOGIN
-            </button>
-          </div>
-        </div>
+        <LoginPage onLogin={() => logIn()} />
       ) : !isAuthReady ? (
         <div className="login-screen">
           <div className="card">Loading session...</div>

@@ -19,6 +19,8 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class ActivityAIService {
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+
     private final GeminiService geminiService;
 
     public Recommendation generateActivityRecommendation(Activity activity){
@@ -30,31 +32,40 @@ public class ActivityAIService {
 
     private Recommendation processAiResponse(String aiResponse,Activity activity){
         try {
-            ObjectMapper mapper = new ObjectMapper();
-            JsonNode rootNode = mapper.readTree(aiResponse);
+            JsonNode rootNode = OBJECT_MAPPER.readTree(aiResponse);
 
-            JsonNode textNode = rootNode.path("candidates")
-                    .get(0)
-                    .path("content")
-                    .path("parts")
-                    .get(0)
-                    .path("text");
+            JsonNode candidates = rootNode.path("candidates");
+            if (!candidates.isArray() || candidates.isEmpty()) {
+                log.warn("Gemini response contained no candidates: {}", aiResponse);
+                return createDefaultRecommendation(activity);
+            }
 
-            String jsonContent = textNode.asText()
-                    .replaceAll("```json\\n","")
-                    .replaceAll("\\n```", "")
-                    .trim();
+            JsonNode firstCandidate = candidates.get(0);
+            String finishReason = firstCandidate.path("finishReason").asText("");
+            if (!finishReason.isEmpty() && !"STOP".equals(finishReason)) {
+                log.warn("Gemini response did not finish normally (finishReason={}): {}", finishReason, aiResponse);
+            }
 
-//            log.info("PARSED RESPONSE FROM AI: {} ", jsonContent);
+            JsonNode parts = firstCandidate.path("content").path("parts");
+            if (!parts.isArray() || parts.isEmpty()) {
+                log.warn("Gemini candidate contained no parts: {}", aiResponse);
+                return createDefaultRecommendation(activity);
+            }
 
-            JsonNode analysisJson = mapper.readTree(jsonContent);
+            String jsonContent = extractJsonContent(parts.get(0).path("text").asText(""));
+            if (jsonContent.isEmpty()) {
+                log.warn("Gemini response text was empty: {}", aiResponse);
+                return createDefaultRecommendation(activity);
+            }
+
+            JsonNode analysisJson = OBJECT_MAPPER.readTree(jsonContent);
             JsonNode analysisNode = analysisJson.path("analysis");
 
             StringBuilder fullAnalysis = new StringBuilder();
-            addAnalysisSection(fullAnalysis,analysisNode,"overall","Overall");
-            addAnalysisSection(fullAnalysis,analysisNode,"pace","Pace");
-            addAnalysisSection(fullAnalysis,analysisNode,"heartRate","Heart Rate:");
-            addAnalysisSection(fullAnalysis,analysisNode,"caloriesBurned","Calories:");
+            addAnalysisSection(fullAnalysis,analysisNode,"overall","Overall: ");
+            addAnalysisSection(fullAnalysis,analysisNode,"pace","Pace: ");
+            addAnalysisSection(fullAnalysis,analysisNode,"heartRate","Heart Rate: ");
+            addAnalysisSection(fullAnalysis,analysisNode,"caloriesBurned","Calories: ");
 
             List<String> improvements = extractImprovements(analysisJson.path("improvements"));
             List<String> suggestions = extractSuggestions(analysisJson.path("suggestions"));
@@ -71,9 +82,18 @@ public class ActivityAIService {
                     .createdAt(LocalDateTime.now()).build();
 
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Failed to process AI response for activity {}", activity.getId(), e);
             return createDefaultRecommendation(activity);
         }
+    }
+
+    private String extractJsonContent(String rawText) {
+        String trimmed = rawText.trim();
+        if (trimmed.startsWith("```")) {
+            trimmed = trimmed.replaceFirst("^```[a-zA-Z]*\\R?", "");
+            trimmed = trimmed.replaceFirst("\\R?```\\s*$", "");
+        }
+        return trimmed.trim();
     }
 
     private Recommendation createDefaultRecommendation(Activity activity) {

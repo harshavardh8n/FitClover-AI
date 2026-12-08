@@ -23,8 +23,12 @@ public class GeminiService {
                 "contents", new Object[]{
                         Map.of("parts", new Object[]{
                                 Map.of("text", question)
-                })
-                }
+                        })
+                },
+                "generationConfig", Map.of(
+                        "responseMimeType", "application/json",
+                        "maxOutputTokens", 8192
+                )
         );
 
         String response = webClient.post()

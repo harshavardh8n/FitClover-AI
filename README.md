@@ -31,15 +31,14 @@ An end-to-end full-stack microservices platform built with **Java 21, Spring Boo
 > Replace the placeholder paths below after adding your images/video to `docs/media/` (or drag-and-drop a video directly into GitHub's README editor).
 
 ### Screen Recording (60-Second Demo)
-<!-- Replace this comment with a GitHub drag-and-drop video URL or GIF: ![FitClover AI Demo](docs/media/demo.gif) -->
 > 🎥 *[Placeholder: Add 60-second screen recording / GIF here]*
 
 ### Screenshots
 
 | Login & Hero Showcase | Activity Dashboard & Log Form |
 | :---: | :---: |
-| ![Login Page](docs/media/login-page.png) | ![Activity Dashboard](docs/media/activity-dashboard.png) |
-| *Split-hero OAuth2 PKCE login screen* | *Workout logging & activity history* |
+| <img width="1512" height="904" alt="Screenshot 2026-12-09 at 3 04 16 AM" src="https://github.com/user-attachments/assets/af35d6b0-68e9-4636-a3e7-cfb6703ab1a0" />|<img width="1512" height="904" alt="Screenshot 2026-12-09 at 3 05 53 AM" src="https://github.com/user-attachments/assets/31695b44-ea48-4c0a-bc80-1a88f9744f60" /> |
+
 
 | AI Coaching Detail | Eureka Service Registry |
 | :---: | :---: |

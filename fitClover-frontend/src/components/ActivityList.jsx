@@ -87,6 +87,10 @@ export const ActivityList = ({ refreshKey }) => {
               <strong>{activity.caloriesBurned} kcal</strong>
             </div>
           </div>
+          <div className="activity-card-foot">
+            <span>View AI Insights</span>
+            <span aria-hidden="true">→</span>
+          </div>
         </div>
       ))}
     </div>

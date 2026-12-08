@@ -54,8 +54,7 @@ services:
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
       KC_HOSTNAME_STRICT: "false"
       KC_HTTP_ENABLED: "true"
-    ports:
-      - "8181:8080"
+      KC_PROXY_HEADERS: xforwarded
     volumes:
       - keycloak_data:/opt/keycloak/data
     networks:
@@ -178,13 +177,29 @@ services:
     build:
       context: ./fitClover-frontend
       args:
-        VITE_KEYCLOAK_URL: ${VITE_KEYCLOAK_URL:-http://localhost:8181}
+        VITE_KEYCLOAK_URL: ${VITE_KEYCLOAK_URL:-http://localhost}
         VITE_REDIRECT_URI: ${VITE_REDIRECT_URI:-http://localhost}
     container_name: fitclover-frontend
-    ports:
-      - "80:80"
     depends_on:
       - api-gateway
+    networks:
+      - fitclover-net
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: fitclover-caddy
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-http://localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+      - keycloak
     networks:
       - fitclover-net
 
@@ -193,6 +208,8 @@ volumes:
   mongo_data:
   rabbitmq_data:
   keycloak_data:
+  caddy_data:
+  caddy_config:
 
 networks:
   fitclover-net:

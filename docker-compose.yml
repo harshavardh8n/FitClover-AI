@@ -1,0 +1,199 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: fitclover-postgres
+    environment:
+      POSTGRES_DB: fitness_user_db
+      POSTGRES_USER: ${DB_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-admin@123}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-postgres} -d fitness_user_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - fitclover-net
+
+  mongodb:
+    image: mongo:7
+    container_name: fitclover-mongodb
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - fitclover-net
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: fitclover-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-guest}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-guest}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - fitclover-net
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: fitclover-keycloak
+    command: start-dev
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_HOSTNAME_STRICT: "false"
+      KC_HTTP_ENABLED: "true"
+    ports:
+      - "8181:8080"
+    volumes:
+      - keycloak_data:/opt/keycloak/data
+    networks:
+      - fitclover-net
+
+  eureka:
+    build: ./eureka
+    container_name: fitclover-eureka
+    environment:
+      EUREKA_HOSTNAME: eureka
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8761/ > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+    networks:
+      - fitclover-net
+
+  configserver:
+    build: ./configserver
+    container_name: fitclover-configserver
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8888/user-service/default > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+    networks:
+      - fitclover-net
+
+  user-service:
+    build: ./userService
+    container_name: fitclover-user-service
+    environment:
+      CONFIG_SERVER_URI: http://configserver:8888
+      EUREKA_URI: http://eureka:8761/eureka/
+      EUREKA_PREFER_IP: "true"
+      DB_URL: jdbc:postgresql://postgres:5432/fitness_user_db
+      DB_USERNAME: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-admin@123}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka:
+        condition: service_healthy
+      configserver:
+        condition: service_healthy
+    networks:
+      - fitclover-net
+
+  activity-service:
+    build: ./activityservice
+    container_name: fitclover-activity-service
+    environment:
+      CONFIG_SERVER_URI: http://configserver:8888
+      EUREKA_URI: http://eureka:8761/eureka/
+      EUREKA_PREFER_IP: "true"
+      MONGO_ACTIVITY_URI: mongodb://mongodb:27017/FitnessActivity
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      eureka:
+        condition: service_healthy
+      configserver:
+        condition: service_healthy
+    networks:
+      - fitclover-net
+
+  ai-service:
+    build: ./aiservice
+    container_name: fitclover-ai-service
+    environment:
+      CONFIG_SERVER_URI: http://configserver:8888
+      EUREKA_URI: http://eureka:8761/eureka/
+      EUREKA_PREFER_IP: "true"
+      MONGO_AI_URI: mongodb://mongodb:27017/FitnessRecommendation
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      GEMINI_API_URL: ${GEMINI_API_URL}
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      eureka:
+        condition: service_healthy
+      configserver:
+        condition: service_healthy
+    networks:
+      - fitclover-net
+
+  api-gateway:
+    build: ./gateway
+    container_name: fitclover-api-gateway
+    environment:
+      CONFIG_SERVER_URI: http://configserver:8888
+      EUREKA_URI: http://eureka:8761/eureka/
+      EUREKA_PREFER_IP: "true"
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/fitness-oauth2/protocol/openid-connect/certs
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost}
+    depends_on:
+      eureka:
+        condition: service_healthy
+      configserver:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+    networks:
+      - fitclover-net
+
+  frontend:
+    build:
+      context: ./fitClover-frontend
+      args:
+        VITE_KEYCLOAK_URL: ${VITE_KEYCLOAK_URL:-http://localhost:8181}
+        VITE_REDIRECT_URI: ${VITE_REDIRECT_URI:-http://localhost}
+    container_name: fitclover-frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - api-gateway
+    networks:
+      - fitclover-net
+
+volumes:
+  postgres_data:
+  mongo_data:
+  rabbitmq_data:
+  keycloak_data:
+
+networks:
+  fitclover-net:
+    driver: bridge

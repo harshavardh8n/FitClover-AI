@@ -12,6 +12,7 @@ public class RegisterRequest {
     @NotBlank
     @Size(min = 6, message = "Password should be 6 characters long")
     private String  password;
+    private String keycloakId;
     private String  firstName;
     private String lastName;
 
@@ -29,6 +30,15 @@ public class RegisterRequest {
 
     public void setPassword(String password) {
         this.password = password;
+    }
+
+
+    public String getKeycloakId() {
+        return keycloakId;
+    }
+
+    public void setKeycloakId(String keycloakId) {
+        this.keycloakId = keycloakId;
     }
 
     public String getFirstName() {

@@ -16,6 +16,7 @@ public class User {
     private String  email;
     @Column(nullable = false)
     private String  password;
+    private String keycloakId;
     private String  firstName;
     private String lastName;
     @Enumerated(EnumType.STRING)
@@ -44,6 +45,14 @@ public class User {
 
     public String getPassword() {
         return password;
+    }
+
+    public String getKeycloakId() {
+        return keycloakId;
+    }
+
+    public void setKeycloakId(String keycloakId) {
+        this.keycloakId = keycloakId;
     }
 
     public String getFirstName() {

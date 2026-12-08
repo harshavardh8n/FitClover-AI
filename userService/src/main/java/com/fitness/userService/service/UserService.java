@@ -4,10 +4,12 @@ import com.fitness.userService.dto.RegisterRequest;
 import com.fitness.userService.dto.UserResponse;
 import com.fitness.userService.model.User;
 import com.fitness.userService.repository.UserRepository;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 
 @Service
+@Slf4j
 public class UserService {
     private final UserRepository userRepository;
 
@@ -16,36 +18,43 @@ public class UserService {
     }
 
     public UserResponse register(RegisterRequest request) {
-
-        if(userRepository.existsByEmail(request.getEmail())){
-            throw new RuntimeException("Email already registered");
+        log.info("Register api getting called");
+        if (userRepository.existsByEmail(request.getEmail())) {
+            log.info("Already Existing User");
+            User savedUser = userRepository.findByEmail(request.getEmail());
+            if ((savedUser.getKeycloakId() == null || savedUser.getKeycloakId().isBlank())
+                    && request.getKeycloakId() != null && !request.getKeycloakId().isBlank()) {
+                savedUser.setKeycloakId(request.getKeycloakId());
+                savedUser = userRepository.save(savedUser);
+            }
+            return mapToResponse(savedUser);
         }
 
+        log.info("Creating New User");
         User user = new User();
         user.setEmail(request.getEmail());
         user.setPassword(request.getPassword());
+        user.setKeycloakId(request.getKeycloakId());
         user.setFirstName(request.getFirstName());
         user.setLastName(request.getLastName());
-        User savedUser = userRepository.save(user);
-        UserResponse userResponse = new UserResponse();
-        userResponse.setId(savedUser.getId());
-        userResponse.setEmail(savedUser.getEmail());
-        userResponse.setPassword(savedUser.getPassword());
-        userResponse.setFirstName(savedUser.getFirstName());
-        userResponse.setLastName(savedUser.getLastName());
-        userResponse.setCreatedAt(savedUser.getCreatedAt());
-        userResponse.setUpdatedAt(savedUser.getUpdatedAt());
 
-        return userResponse;
+        User savedUser = userRepository.save(user);
+        log.info("Returning created User");
+        return mapToResponse(savedUser);
     }
 
     public UserResponse getUserProfile(String userId) {
-        User user  = userRepository.findById(userId).orElseThrow(()-> new RuntimeException("User does not exists"));
+        User user = userRepository.findById(userId).orElseThrow(() -> new RuntimeException("User does not exists"));
+        return mapToResponse(user);
+    }
+
+    private UserResponse mapToResponse(User user) {
         UserResponse userResponse = new UserResponse();
         userResponse.setId(user.getId());
         userResponse.setEmail(user.getEmail());
-        userResponse.setFirstName(user.getFirstName());
         userResponse.setPassword(user.getPassword());
+        userResponse.setKeycloakId(user.getKeycloakId());
+        userResponse.setFirstName(user.getFirstName());
         userResponse.setLastName(user.getLastName());
         userResponse.setCreatedAt(user.getCreatedAt());
         userResponse.setUpdatedAt(user.getUpdatedAt());
@@ -53,6 +62,6 @@ public class UserService {
     }
 
     public Boolean validateUser(String userId) {
-        return userRepository.existsById(userId);
+        return userRepository.existsByKeycloakId(userId);
     }
 }

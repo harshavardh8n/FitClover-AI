@@ -19,7 +19,12 @@ public class ActivityController {
     }
 
     @PostMapping
-    public ResponseEntity<ActivityResponse> trackActivity(@RequestBody ActivityRequest request){
+    public ResponseEntity<ActivityResponse> trackActivity(
+            @RequestBody ActivityRequest request,
+            @RequestHeader(value = "X-User-ID", required = false) String userId) {
+        if (userId != null && !userId.isBlank()) {
+            request.setUserId(userId);
+        }
         return ResponseEntity.ok(activityService.trackActivity(request));
     }
 

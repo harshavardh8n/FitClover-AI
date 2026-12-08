@@ -18,30 +18,19 @@ public class UserService {
     }
 
     public UserResponse register(RegisterRequest request) {
-    log.info("Register api getting called");
-        if(userRepository.existsByEmail(request.getEmail())){
+        log.info("Register api getting called");
+        if (userRepository.existsByEmail(request.getEmail())) {
             log.info("Already Existing User");
-//          throw new RuntimeException("Email already registered");
             User savedUser = userRepository.findByEmail(request.getEmail());
-            UserResponse userResponse = new UserResponse();
-            userResponse.setId(savedUser.getId());
-            userResponse.setEmail(savedUser.getEmail());
-            userResponse.setPassword(savedUser.getPassword());
-            userResponse.setKeycloakId(savedUser.getKeycloakId());
-            userResponse.setFirstName(savedUser.getFirstName());
-            userResponse.setLastName(savedUser.getLastName());
-            userResponse.setCreatedAt(savedUser.getCreatedAt());
-            userResponse.setUpdatedAt(savedUser.getUpdatedAt());
-
-            log.info("returning response User");
-
-            return userResponse;
-
-
-
+            if ((savedUser.getKeycloakId() == null || savedUser.getKeycloakId().isBlank())
+                    && request.getKeycloakId() != null && !request.getKeycloakId().isBlank()) {
+                savedUser.setKeycloakId(request.getKeycloakId());
+                savedUser = userRepository.save(savedUser);
+            }
+            return mapToResponse(savedUser);
         }
 
-        log.info("Creating New User Existing User");
+        log.info("Creating New User");
         User user = new User();
         user.setEmail(request.getEmail());
         user.setPassword(request.getPassword());
@@ -50,29 +39,22 @@ public class UserService {
         user.setLastName(request.getLastName());
 
         User savedUser = userRepository.save(user);
-
         log.info("Returning created User");
-
-        UserResponse userResponse = new UserResponse();
-        userResponse.setId(savedUser.getId());
-        userResponse.setEmail(savedUser.getEmail());
-        userResponse.setPassword(savedUser.getPassword());
-        userResponse.setKeycloakId(savedUser.getKeycloakId());
-        userResponse.setFirstName(savedUser.getFirstName());
-        userResponse.setLastName(savedUser.getLastName());
-        userResponse.setCreatedAt(savedUser.getCreatedAt());
-        userResponse.setUpdatedAt(savedUser.getUpdatedAt());
-
-        return userResponse;
+        return mapToResponse(savedUser);
     }
 
     public UserResponse getUserProfile(String userId) {
-        User user  = userRepository.findById(userId).orElseThrow(()-> new RuntimeException("User does not exists"));
+        User user = userRepository.findById(userId).orElseThrow(() -> new RuntimeException("User does not exists"));
+        return mapToResponse(user);
+    }
+
+    private UserResponse mapToResponse(User user) {
         UserResponse userResponse = new UserResponse();
         userResponse.setId(user.getId());
         userResponse.setEmail(user.getEmail());
-        userResponse.setFirstName(user.getFirstName());
         userResponse.setPassword(user.getPassword());
+        userResponse.setKeycloakId(user.getKeycloakId());
+        userResponse.setFirstName(user.getFirstName());
         userResponse.setLastName(user.getLastName());
         userResponse.setCreatedAt(user.getCreatedAt());
         userResponse.setUpdatedAt(user.getUpdatedAt());

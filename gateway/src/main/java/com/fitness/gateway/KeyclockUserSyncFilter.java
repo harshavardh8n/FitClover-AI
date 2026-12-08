@@ -7,7 +7,6 @@ import com.nimbusds.jwt.SignedJWT;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.server.reactive.ServerHttpRequest;
-import org.springframework.security.core.userdetails.User;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.WebFilter;
@@ -28,34 +27,30 @@ public class KeyclockUserSyncFilter implements WebFilter {
 
         RegisterRequest registerRequest = getUserDetails(token);
 
-        if(userId==null){
+        if (registerRequest != null && registerRequest.getKeycloakId() != null) {
             userId = registerRequest.getKeycloakId();
         }
 
-        if(userId!=null && token!=null){
+        if (userId != null && token != null) {
             String finalUserId = userId;
             return userService.validateUser(userId)
-                    .flatMap(exists->{
-                        if(!exists){
-                            //Register User
-                            if(registerRequest!=null){
+                    .flatMap(exists -> {
+                        if (!exists) {
+                            // Register User
+                            if (registerRequest != null) {
                                 return userService.registerUser(registerRequest)
                                         .then(Mono.empty());
                             }
-                            else {
-                                return Mono.empty();
-                            }
-                        }
-                        else{
-                            log.info("User already Exists, Skipping sync.");
                             return Mono.empty();
                         }
+                        log.info("User already Exists, Skipping sync.");
+                        return Mono.empty();
                     })
-                    .then(Mono.defer(()->{
-                            ServerHttpRequest mutatedRequest = exchange.getRequest().mutate()
-                                    .header("X-User-ID", finalUserId)
-                                    .build();
-                            return chain.filter(exchange.mutate().request(mutatedRequest).build());
+                    .then(Mono.defer(() -> {
+                        ServerHttpRequest mutatedRequest = exchange.getRequest().mutate()
+                                .headers(headers -> headers.set("X-User-ID", finalUserId))
+                                .build();
+                        return chain.filter(exchange.mutate().request(mutatedRequest).build());
                     }));
         }
 
@@ -63,8 +58,11 @@ public class KeyclockUserSyncFilter implements WebFilter {
     }
 
     private RegisterRequest getUserDetails(String token) {
+        if (token == null || token.isBlank()) {
+            return null;
+        }
         try {
-            String tokenWithoutBearer = token.replace("Bearer ","").trim();
+            String tokenWithoutBearer = token.replace("Bearer ", "").trim();
             SignedJWT signedJWT = SignedJWT.parse(tokenWithoutBearer);
 
             JWTClaimsSet claimsSet = signedJWT.getJWTClaimsSet();
@@ -78,7 +76,7 @@ public class KeyclockUserSyncFilter implements WebFilter {
             return registerRequest;
 
         } catch (Exception e) {
-            e.printStackTrace();
+            log.warn("Failed to parse JWT token in KeyclockUserSyncFilter", e);
             return null;
         }
     }

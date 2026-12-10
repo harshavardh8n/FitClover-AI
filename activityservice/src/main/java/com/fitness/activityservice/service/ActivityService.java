@@ -7,6 +7,8 @@ import com.fitness.activityservice.repository.ActivityRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -33,6 +35,7 @@ public class ActivityService {
         this.rabbitTemplate = rabbitTemplate;
     }
 
+    @CacheEvict(value = "userActivities", key = "#request.userId")
     public ActivityResponse trackActivity(ActivityRequest request){
         boolean isValidUser = userValidationService.validateUser(request.getUserId());
         if(!isValidUser){
@@ -78,6 +81,7 @@ public class ActivityService {
 
     }
 
+    @Cacheable(value = "userActivities", key = "#userId")
     public List<ActivityResponse> getUserActivities(String userId) {
         boolean isValidUser = userValidationService.validateUser(userId);
         if(!isValidUser){

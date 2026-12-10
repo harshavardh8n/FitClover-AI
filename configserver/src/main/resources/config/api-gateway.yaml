@@ -1,4 +1,8 @@
 spring:
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
   security:
     oauth2:
       resourceserver:
@@ -13,14 +17,32 @@ spring:
                 uri: lb://USER-SERVICE
                 predicates:
                   - Path=/api/users/**
+                filters:
+                  - name: RequestRateLimiter
+                    args:
+                      redis-rate-limiter.replenishRate: 20
+                      redis-rate-limiter.burstCapacity: 40
+                      redis-rate-limiter.requestedTokens: 1
               - id: activity-service
                 uri: lb://ACTIVITY-SERVICE
                 predicates:
                   - Path=/api/activities/**
+                filters:
+                  - name: RequestRateLimiter
+                    args:
+                      redis-rate-limiter.replenishRate: 15
+                      redis-rate-limiter.burstCapacity: 30
+                      redis-rate-limiter.requestedTokens: 1
               - id: ai-service
                 uri: lb://AI-SERVICE
                 predicates:
                   - Path=/api/recommendations/**
+                filters:
+                  - name: RequestRateLimiter
+                    args:
+                      redis-rate-limiter.replenishRate: 20
+                      redis-rate-limiter.burstCapacity: 40
+                      redis-rate-limiter.requestedTokens: 1
 server:
   port: 8080
 

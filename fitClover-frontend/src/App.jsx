@@ -1,11 +1,16 @@
 import { useContext, useEffect } from 'react';
+import { LogOut } from 'lucide-react';
 import { AuthContext } from 'react-oauth2-code-pkce';
 import { useDispatch, useSelector } from 'react-redux';
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router';
-import { logout as logoutAction, setCredentials } from './store/authSlice';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import { ActivityPage } from './components/AcitivityPage';
 import { ActivityDetail } from './components/ActivityDetail';
+import { CloverLogo } from './components/CloverLogo';
 import { LoginPage } from './components/LoginPage';
+import { logout as logoutAction, setCredentials } from './store/authSlice';
 
 function App() {
   const { token, tokenData, logIn, logOut } = useContext(AuthContext);
@@ -30,38 +35,43 @@ function App() {
       {!token ? (
         <LoginPage onLogin={() => logIn()} />
       ) : !isAuthReady ? (
-        <div className="login-screen">
-          <div className="card">Loading session...</div>
+        <div className="flex min-h-screen items-center justify-center bg-background p-6">
+          <Card className="w-full max-w-sm">
+            <CardContent className="flex items-center justify-center gap-3 py-8 text-sm text-muted-foreground">
+              <CloverLogo className="size-5 animate-pulse" />
+              <span>Loading session...</span>
+            </CardContent>
+          </Card>
         </div>
       ) : (
-        <div className="app-shell">
-          <header className="app-header">
-            <Link to="/activities" className="brand">
-              <span className="clover-mark" aria-hidden="true">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-                  <circle cx="9" cy="8.5" r="4.2" fill="currentColor" opacity="0.95" />
-                  <circle cx="15" cy="8.5" r="4.2" fill="currentColor" opacity="0.78" />
-                  <circle cx="9" cy="14.5" r="4.2" fill="currentColor" opacity="0.78" />
-                  <circle cx="15" cy="14.5" r="4.2" fill="currentColor" opacity="0.95" />
-                  <path
-                    d="M12 15.5V21"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </span>
-              <span>FitClover</span>
-            </Link>
-            <div className="header-actions">
-              {tokenData?.email && <span className="user-chip">{tokenData.email}</span>}
-              <button className="btn btn-secondary" onClick={handleLogout}>
-                Logout
-              </button>
+        <div className="min-h-screen bg-background">
+          <header className="sticky top-0 z-40 border-b bg-card/85 backdrop-blur">
+            <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
+              <Link
+                to="/activities"
+                className="flex items-center gap-2.5 font-semibold tracking-tight transition-opacity hover:opacity-85"
+              >
+                <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 ring-1 ring-primary/20">
+                  <CloverLogo className="size-5" />
+                </span>
+                <span className="text-lg">FitClover</span>
+              </Link>
+
+              <div className="flex items-center gap-3">
+                {tokenData?.email && (
+                  <Badge variant="secondary" className="hidden sm:inline-flex font-normal">
+                    {tokenData.email}
+                  </Badge>
+                )}
+                <Button variant="outline" size="sm" onClick={handleLogout}>
+                  <LogOut className="size-3.5" />
+                  <span>Logout</span>
+                </Button>
+              </div>
             </div>
           </header>
 
-          <main className="app-main">
+          <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
             <Routes>
               <Route path="/" element={<Navigate to="/activities" replace />} />
               <Route path="/activities" element={<ActivityPage />} />

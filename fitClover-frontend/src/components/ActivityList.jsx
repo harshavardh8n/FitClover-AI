@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react';
+import { AlertCircle, ArrowRight, Clock, Dumbbell, Flame } from 'lucide-react';
 import { useNavigate } from 'react-router';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { getActivities } from '../services/api';
 
 export const ActivityList = ({ refreshKey }) => {
@@ -38,27 +43,52 @@ export const ActivityList = ({ refreshKey }) => {
   }, [refreshKey]);
 
   if (loading) {
-    return <div className="card">Loading activities...</div>;
-  }
-
-  if (error) {
-    return <div className="card error-banner">{error}</div>;
-  }
-
-  if (activities.length === 0) {
     return (
-      <div className="card empty-state">
-        No activities logged yet. Add your first workout above!
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {[1, 2, 3].map((item) => (
+          <Card key={item}>
+            <CardHeader className="space-y-2">
+              <Skeleton className="h-5 w-24" />
+              <Skeleton className="h-4 w-32" />
+            </CardHeader>
+            <CardContent className="grid grid-cols-2 gap-4">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </CardContent>
+          </Card>
+        ))}
       </div>
     );
   }
 
+  if (error) {
+    return (
+      <Alert variant="destructive">
+        <AlertCircle className="size-4 shrink-0" />
+        <AlertDescription>{error}</AlertDescription>
+      </Alert>
+    );
+  }
+
+  if (activities.length === 0) {
+    return (
+      <Card>
+        <CardContent className="flex flex-col items-center justify-center gap-2 py-12 text-center">
+          <Dumbbell className="size-8 text-muted-foreground/60" />
+          <p className="text-sm font-medium">No activities logged yet</p>
+          <p className="text-sm text-muted-foreground">
+            Add your first workout above to get personalized AI coaching!
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
-    <div className="activity-list">
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {activities.map((activity) => (
-        <div
+        <Card
           key={activity.id}
-          className="card activity-card"
           onClick={() => navigate(`/activities/${activity.id}`)}
           role="button"
           tabIndex={0}
@@ -68,30 +98,40 @@ export const ActivityList = ({ refreshKey }) => {
               navigate(`/activities/${activity.id}`);
             }
           }}
+          className="group cursor-pointer transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <div className="activity-card-header">
-            <span className="badge">{activity.type?.replaceAll('_', ' ')}</span>
+          <CardHeader className="flex-row items-center justify-between space-y-0 pb-3">
+            <Badge variant="emerald">{activity.type?.replaceAll('_', ' ')}</Badge>
             {activity.createdAt && (
-              <span className="muted">
+              <span className="text-xs text-muted-foreground">
                 {new Date(activity.createdAt).toLocaleDateString()}
               </span>
             )}
-          </div>
-          <div className="activity-stats">
-            <div>
-              <span className="stat-label">Duration</span>
-              <strong>{activity.duration} min</strong>
+          </CardHeader>
+
+          <CardContent className="grid grid-cols-2 gap-3">
+            <div className="rounded-lg bg-muted/60 p-3">
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Clock className="size-3.5" />
+                <span>Duration</span>
+              </div>
+              <p className="mt-1 text-base font-semibold">{activity.duration} min</p>
             </div>
-            <div>
-              <span className="stat-label">Calories</span>
-              <strong>{activity.caloriesBurned} kcal</strong>
+
+            <div className="rounded-lg bg-muted/60 p-3">
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Flame className="size-3.5 text-amber-500" />
+                <span>Calories</span>
+              </div>
+              <p className="mt-1 text-base font-semibold">{activity.caloriesBurned} kcal</p>
             </div>
-          </div>
-          <div className="activity-card-foot">
+          </CardContent>
+
+          <CardFooter className="justify-between border-t pt-3 text-xs font-medium text-primary">
             <span>View AI Insights</span>
-            <span aria-hidden="true">→</span>
-          </div>
-        </div>
+            <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+          </CardFooter>
+        </Card>
       ))}
     </div>
   );

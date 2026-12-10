@@ -5,6 +5,9 @@ import com.fitness.userService.dto.UserResponse;
 import com.fitness.userService.model.User;
 import com.fitness.userService.repository.UserRepository;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -19,6 +22,10 @@ public class UserService {
         this.userRepository = userRepository;
     }
 
+    @Caching(evict = {
+            @CacheEvict(value = "userProfiles", key = "#request.keycloakId", condition = "#request.keycloakId != null"),
+            @CacheEvict(value = "userValidation", key = "#request.keycloakId", condition = "#request.keycloakId != null")
+    })
     public UserResponse register(RegisterRequest request) {
         log.info("Register api getting called");
         if (userRepository.existsByEmail(request.getEmail())) {
@@ -45,6 +52,7 @@ public class UserService {
         return mapToResponse(savedUser);
     }
 
+    @Cacheable(value = "userProfiles", key = "#userId")
     public UserResponse getUserProfile(String userId) {
         User user = userRepository.findByKeycloakId(userId)
                 .or(() -> userRepository.findById(userId))
@@ -64,6 +72,7 @@ public class UserService {
         return userResponse;
     }
 
+    @Cacheable(value = "userValidation", key = "#userId", unless = "#result == null || !#result")
     public Boolean validateUser(String userId) {
         return userRepository.existsByKeycloakId(userId);
     }

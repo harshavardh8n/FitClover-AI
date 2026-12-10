@@ -45,6 +45,20 @@ services:
     networks:
       - fitclover-net
 
+  redis:
+    image: redis:7-alpine
+    container_name: fitclover-redis
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - fitclover-net
+
   keycloak:
     image: quay.io/keycloak/keycloak:26.0
     container_name: fitclover-keycloak
@@ -96,8 +110,11 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/fitness_user_db
       DB_USERNAME: ${DB_USERNAME:-postgres}
       DB_PASSWORD: ${DB_PASSWORD:-admin@123}
+      REDIS_HOST: redis
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
       eureka:
         condition: service_healthy
@@ -117,10 +134,13 @@ services:
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USER: ${RABBITMQ_USER:-guest}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      REDIS_HOST: redis
     depends_on:
       mongodb:
         condition: service_healthy
       rabbitmq:
+        condition: service_healthy
+      redis:
         condition: service_healthy
       eureka:
         condition: service_healthy
@@ -163,7 +183,10 @@ services:
       EUREKA_PREFER_IP: "true"
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/fitness-oauth2/protocol/openid-connect/certs
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost}
+      REDIS_HOST: redis
     depends_on:
+      redis:
+        condition: service_healthy
       eureka:
         condition: service_healthy
       configserver:
@@ -207,6 +230,7 @@ volumes:
   postgres_data:
   mongo_data:
   rabbitmq_data:
+  redis_data:
   keycloak_data:
   caddy_data:
   caddy_config:

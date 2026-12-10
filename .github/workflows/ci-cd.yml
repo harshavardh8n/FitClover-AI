@@ -1,0 +1,123 @@
+name: FitClover AI CI/CD
+
+on:
+  pull_request:
+    branches: [ main ]
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  ci-backend:
+    name: CI Backend (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - configserver
+          - eureka
+          - userService
+          - activityservice
+          - aiservice
+          - gateway
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Compile backend service & tests
+        run: mvn -B -f ${{ matrix.service }}/pom.xml test-compile
+
+  ci-frontend:
+    name: CI Frontend
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: fitClover-frontend/package-lock.json
+
+      - name: Install dependencies & build
+        working-directory: fitClover-frontend
+        run: |
+          npm ci
+          npm run build
+
+  build-and-push:
+    name: Build & Push (${{ matrix.item.name }})
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    needs: [ ci-backend, ci-frontend ]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        item:
+          - { name: eureka, context: ./eureka }
+          - { name: configserver, context: ./configserver }
+          - { name: user-service, context: ./userService }
+          - { name: activity-service, context: ./activityservice }
+          - { name: ai-service, context: ./aiservice }
+          - { name: api-gateway, context: ./gateway }
+          - { name: frontend, context: ./fitClover-frontend }
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.item.context }}
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/fitclover-${{ matrix.item.name }}:latest
+            ghcr.io/${{ github.repository_owner }}/fitclover-${{ matrix.item.name }}:${{ github.sha }}
+          build-args: |
+            VITE_KEYCLOAK_URL=${{ vars.VITE_KEYCLOAK_URL }}
+            VITE_REDIRECT_URI=${{ vars.VITE_REDIRECT_URI }}
+          cache-from: type=gha,scope=${{ matrix.item.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.item.name }}
+
+  deploy:
+    name: Deploy to AWS EC2
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pull latest images and restart stack on EC2
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            cd ~/FitClover-AI
+            git pull origin main
+            docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
+            docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --remove-orphans
+            docker image prune -f
